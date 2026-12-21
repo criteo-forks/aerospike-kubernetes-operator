@@ -276,6 +276,23 @@ func (r *SingleClusterReconciler) Reconcile() (result ctrl.Result, recErr error)
 		return reconcile.Result{}, err
 	}
 
+	// Delete the PVCs of persistent volumes removed from the rack storage, now
+	// that every rack is reconciled and all pods were ready. updateStatus has
+	// re-read the cluster: a volume re-added meanwhile is in the spec and kept.
+	// On error, the reconcile fails and is retried with backoff.
+	if err := r.cleanupRemovedPVCs(getConfiguredRackStateList(r.aeroCluster), ignorablePodNames); err != nil {
+		r.Log.Error(err, "Failed to delete PVCs of removed persistent volumes")
+		r.Recorder.Eventf(
+			r.aeroCluster, corev1.EventTypeWarning, "RemovedPVCCleanupFailed",
+			"Failed to delete PVCs of removed persistent volumes %s/%s: %v",
+			r.aeroCluster.Namespace, r.aeroCluster.Name, err,
+		)
+
+		recErr = err
+
+		return reconcile.Result{}, recErr
+	}
+
 	// Try to recover pods only if there are any ignorable pods, which may be failed or pending.
 	if len(ignorablePodNames) > 0 {
 		if res := r.recoverIgnorablePods(ignorablePodNames); !res.IsSuccess {
