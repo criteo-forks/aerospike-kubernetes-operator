@@ -33,6 +33,9 @@ import (
 	"github.com/aerospike/aerospike-management-lib/deployment"
 )
 
+// infoQuiesceUndo is a variable so that tests can capture the targeted hosts.
+var infoQuiesceUndo = deployment.InfoQuiesceUndo
+
 // ------------------------------------------------------------------------------------
 // Aerospike helper
 // ------------------------------------------------------------------------------------
@@ -130,7 +133,7 @@ func (r *SingleClusterReconciler) quiescePods(
 }
 
 func (r *SingleClusterReconciler) quiesceUndoPods(policy *as.ClientPolicy, pods []*corev1.Pod) error {
-	arrayPods := make([]corev1.Pod, len(pods), len(pods))
+	arrayPods := make([]corev1.Pod, 0, len(pods))
 	for _, pod := range pods {
 		arrayPods = append(arrayPods, *pod)
 	}
@@ -140,7 +143,7 @@ func (r *SingleClusterReconciler) quiesceUndoPods(policy *as.ClientPolicy, pods 
 		return err
 	}
 
-	if err = deployment.InfoQuiesceUndo(r.Log, policy, selectedHostConns); err != nil {
+	if err = infoQuiesceUndo(r.Log, policy, selectedHostConns); err != nil {
 		if strings.Contains(err.Error(), "failed to execute recluster command") {
 
 			allHostConns, err := r.newAllHostConnWithOption(sets.Set[string]{})
